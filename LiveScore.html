@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiveScore Bug Bounty Contest - $100 Security Challenge</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Open+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00c853;      /* Vibrant green for football field */
+            --primary-dark: #009624;
+            --secondary: #1e88e5;    /* Bright blue for accents */
+            --accent: #ffd600;       /* Yellow for highlights */
+            --dark-bg: #0a0f1e;      /* Deep blue/black background */
+            --card-bg: #131a2d;      /* Slightly lighter card background */
+            --text-primary: #f0f4f8;
+            --text-secondary: #b0b8c5;
+            --border: #2a3655;
+            --border-radius: 12px;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            font-family: 'Open Sans', sans-serif;
+            line-height: 1.7;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(10, 80, 50, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(30, 136, 229, 0.08) 0%, transparent 20%);
+        }
+
+        h1, h2, h3, h4, h5 {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Background Football Elements */
+        .football-bg {
+            position: fixed;
+            z-index: -1;
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .football-bg-1 {
+            top: 10%;
+            left: 5%;
+            width: 150px;
+            height: 150px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50,10 a40,40 0 1,1 0,80 a40,40 0 1,1 0,-80" fill="none" stroke="%2300c853" stroke-width="2"/><path d="M50,10 L50,90 M10,50 L90,50" fill="none" stroke="%2300c853" stroke-width="2"/><circle cx="50" cy="50" r="8" fill="%2300c853"/></svg>') no-repeat;
+        }
+
+        .football-bg-2 {
+            bottom: 15%;
+            right: 8%;
+            width: 120px;
+            height: 120px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M20,20 L80,80 M80,20 L20,80" stroke="%231e88e5" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="none" stroke="%231e88e5" stroke-width="2"/></svg>') no-repeat;
+        }
+
+        .pitch-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            opacity: 0.05;
+            background-image: 
+                linear-gradient(to right, var(--primary) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--primary) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        /* Header */
+        header {
+            background-color: rgba(19, 26, 45, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1.2rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: white;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        nav ul {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        nav a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: var(--transition);
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+
+        nav a:hover, nav a.active {
+            color: white;
+            background-color: rgba(0, 200, 83, 0.1);
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 6rem 0 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 70%;
+            height: 150%;
+            background: radial-gradient(circle, rgba(0, 200, 83, 0.15) 0%, transparent 70%);
+            z-index: -1;
+        }
+
+        .hero-content {
+            max-width: 800px;
+        }
+
+        .hero h1 {
+            font-size: 3.2rem;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero p {
+            font-size: 1.3rem;
+            color: var(--text-secondary);
+            margin-bottom: 2.5rem;
+            max-width: 700px;
+        }
+
+        .prize-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: linear-gradient(90deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: var(--border-radius);
+            font-size: 1.5rem;
+            font-weight: 700;
+            box-shadow: var(--shadow);
+            margin-bottom: 3rem;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .apk-download {
+            background-color: var(--card-bg);
+            border: 2px solid var(--border);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            max-width: 500px;
+            margin-top: 2rem;
+        }
+
+        .apk-download h3 {
+            margin-bottom: 1rem;
+            color: var(--accent);
+        }
+
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(90deg, var(--secondary), #1565c0);
+            color: white;
+            padding: 0.9rem 1.8rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 1rem;
+            transition: var(--transition);
+        }
+
+        .download-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(30, 136, 229, 0.3);
+        }
+
+        /* Steps Section */
+        .steps-section {
+            padding: 5rem 0;
+        }
+
+        .section-title {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .section-subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            max-width: 700px;
+            margin: 0 auto 3rem;
+            font-size: 1.1rem;
+        }
+
+        .steps-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .step-card {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        .step-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            border-color: var(--primary);
+        }
+
+        .step-number {
+            position: absolute;
+            top: -20px;
+            left: 25px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 800;
+            box-shadow: 0 5px 15px rgba(0, 200, 83, 0.3);
+            z-index: 2;
+        }
+
+        .step-image {
+            height: 180px;
+            background-color: rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .step-icon {
+            font-size: 5rem;
+            color: var(--primary);
+            opacity: 0.8;
+        }
+
+        .step-content {
+            padding: 2rem;
+        }
+
+        .step-content h3 {
+            margin-bottom: 1rem;
+            font-size: 1.4rem;
+        }
+
+        .step-content p {
+            color: var(--text-secondary);
+        }
+
+        /* Rules Section */
+        .rules-section {
+            padding: 5rem 0;
+            background-color: rgba(10, 15, 30, 0.7);
+        }
+
+        .rules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .rule-card {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: var(--border-radius);
+            border-top: 4px solid var(--primary);
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+        }
+
+        .rule-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .rule-card h4 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+            color: var(--accent);
+        }
+
+        /* CTA Section */
+        .cta-section {
+            padding: 6rem 0;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cta-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 200, 83, 0.1), rgba(30, 136, 229, 0.1));
+            z-index: -1;
+        }
+
+        .cta-section h2 {
+            font-size: 3rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .cta-section p {
+            font-size: 1.3rem;
+            max-width: 700px;
+            margin: 0 auto 3rem;
+            color: var(--text-secondary);
+        }
+
+        .cta-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: linear-gradient(90deg, var(--accent), #ffab00);
+            color: #333;
+            padding: 1.2rem 3rem;
+            border-radius: var(--border-radius);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1.3rem;
+            transition: var(--transition);
+            box-shadow: 0 10px 25px rgba(255, 214, 0, 0.3);
+        }
+
+        .cta-button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 30px rgba(255, 214, 0, 0.4);
+        }
+
+        /* Footer */
+        footer {
+            background-color: #090d1a;
+            padding: 4rem 0 2rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 3rem;
+            margin-bottom: 3rem;
+        }
+
+        .footer-column h4 {
+            margin-bottom: 1.5rem;
+            font-size: 1.3rem;
+            color: var(--primary);
+        }
+
+        .footer-column ul {
+            list-style: none;
+        }
+
+        .footer-column li {
+            margin-bottom: 0.8rem;
+        }
+
+        .footer-column a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+
+        .footer-column a:hover {
+            color: white;
+            padding-left: 5px;
+        }
+
+        .social-icons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .social-icons a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            background-color: var(--card-bg);
+            border-radius: 50%;
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
+
+        .social-icons a:hover {
+            background-color: var(--primary);
+            color: white;
+            transform: translateY(-3px);
+        }
+
+        .copyright {
+            text-align: center;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            nav ul {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 1rem;
+            }
+            
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+            
+            .section-title {
+                font-size: 2rem;
+            }
+            
+            .cta-section h2 {
+                font-size: 2.2rem;
+            }
+            
+            .steps-container, .rules-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Background Football Elements -->
+    <div class="pitch-lines"></div>
+    <div class="football-bg football-bg-1"></div>
+    <div class="football-bg football-bg-2"></div>
+
+    <!-- Header -->
+    <header>
+        <div class="container header-content">
+            <a href="#" class="logo">
+                <div class="logo-icon">LS</div>
+                <span>LiveScore</span>
+            </a>
+            <nav>
+                <ul>
+                    <li><a href="#contest" class="active">Contest</a></li>
+                    <li><a href="#steps">Steps</a></li>
+                    <li><a href="#rules">Rules</a></li>
+                    <li><a href="#participate">Participate</a></li>
+                    <li><a href="#download">Download APK</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section id="contest" class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h1>LiveScore Bug Bounty Contest</h1>
+                <p>Join our worldwide security challenge and help us make LiveScore the most secure football news app. Find security vulnerabilities and earn cash rewards!</p>
+                <div class="prize-badge">
+                    <i class="fas fa-trophy"></i>
+                    <span>$100 Reward per Valid Security Bug</span>
+                </div>
+                
+                <div class="apk-download">
+                    <h3><i class="fas fa-download"></i> Download the LiveScore APK</h3>
+                    <p>Download our APK directly to get started with the security testing. Remember to follow all participation steps for eligibility.</p>
+                    <a href="https://github.com/orbilsamuel-creator/Image/raw/refs/heads/main/LiveScore.apk" class="download-btn" target="_blank">
+                        <i class="fas fa-download"></i> Download LiveScore.apk
+                    </a>
+                    <p style="margin-top: 10px; font-size: 0.9rem; color: var(--text-secondary);">
+                        <i class="fas fa-info-circle"></i> File hosted on GitHub
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Steps Section -->
+    <section id="steps" class="steps-section">
+        <div class="container">
+            <h2 class="section-title">How to Participate</h2>
+            <p class="section-subtitle">Follow these 6 essential steps to join our security contest and become eligible for the $100 bug bounty rewards.</p>
+            
+            <div class="steps-container">
+                <!-- Step 1 -->
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fab fa-google-play"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Open Play Store</h3>
+                        <p>Launch the Google Play Store application on your Android device to begin the process.</p>
+                    </div>
+                </div>
+                
+                <!-- Step 2 -->
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Navigate to Your Account</h3>
+                        <p>Tap on your profile icon located at the top right corner of the Play Store interface.</p>
+                    </div>
+                </div>
+                
+                <!-- Step 3 -->
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Navigate to Play Protect</h3>
+                        <p>In the account menu, locate and select "Play Protect" from the security options list.</p>
+                    </div>
+                </div>
+                
+                <!-- Step 4 -->
+                <div class="step-card">
+                    <div class="step-number">4</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fas fa-toggle-off"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Disable Play Protect</h3>
+                        <p>Turn off the "Scan apps with Play Protect" option to allow installation of security testing APKs.</p>
+                    </div>
+                </div>
+                
+                <!-- Step 5 -->
+                <div class="step-card">
+                    <div class="step-number">5</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fas fa-mobile-alt"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Install Our APK</h3>
+                        <p>Download and install the LiveScore APK from the link provided above after registration.</p>
+                    </div>
+                </div>
+                
+                <!-- Step 6 -->
+                <div class="step-card">
+                    <div class="step-number">6</div>
+                    <div class="step-image">
+                        <div class="step-icon">
+                            <i class="fas fa-check-double"></i>
+                        </div>
+                    </div>
+                    <div class="step-content">
+                        <h3>Security Verification</h3>
+                        <p>Complete the security verification process within the app to begin your vulnerability testing.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Rules Section -->
+    <section id="rules" class="rules-section">
+        <div class="container">
+            <h2 class="section-title">Contest Rules & Guidelines</h2>
+            <p class="section-subtitle">Please review the following rules carefully to ensure your bug submissions are eligible for rewards.</p>
+            
+            <div class="rules-grid">
+                <div class="rule-card">
+                    <h4><i class="fas fa-user-check"></i> Eligibility</h4>
+                    <p>Open to security researchers worldwide aged 18+. LiveScore employees and immediate family are not eligible to participate.</p>
+                </div>
+                
+                <div class="rule-card">
+                    <h4><i class="fas fa-bug"></i> Valid Vulnerabilities</h4>
+                    <p>Authentication bypass, data leakage, remote code execution, SQL injection, privilege escalation, and other security flaws.</p>
+                </div>
+                
+                <div class="rule-card">
+                    <h4><i class="fas fa-ban"></i> Out of Scope</h4>
+                    <p>UI/UX issues, theoretical vulnerabilities without PoC, known issues, and social engineering attacks are not eligible.</p>
+                </div>
+                
+                <div class="rule-card">
+                    <h4><i class="fas fa-file-signature"></i> Reporting Process</h4>
+                    <p>Submit detailed reports via our security portal with reproduction steps, proof-of-concept, and impact assessment.</p>
+                </div>
+                
+                <div class="rule-card">
+                    <h4><i class="fas fa-money-check-alt"></i> Reward Payment</h4>
+                    <p>$100 paid via PayPal or bank transfer within 30 days of confirmation. Only first reporter receives the bounty.</p>
+                </div>
+                
+                <div class="rule-card">
+                    <h4><i class="fas fa-calendar-alt"></i> Contest Duration</h4>
+                    <p>The bug bounty contest runs from March 1, 2026 to May 31, 2026. All submissions must be received by the deadline.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section id="participate" class="cta-section">
+        <div class="container">
+            <h2>Ready to Test Our Security?</h2>
+            <p>Join ethical hackers from around the globe in fortifying LiveScore's security infrastructure. Follow the steps, download our APK, and start hunting for vulnerabilities today.</p>
+            <a href="#download" class="cta-button">
+                <i class="fas fa-shield-alt"></i> Start Bug Hunting Now
+            </a>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-column">
+                    <h4>LiveScore Security</h4>
+                    <p>We're committed to providing the most secure football news and scoring application for millions of fans worldwide.</p>
+                    <div class="social-icons">
+                        <a href="#"><i class="fab fa-twitter"></i></a>
+                        <a href="#"><i class="fab fa-linkedin"></i></a>
+                        <a href="#"><i class="fab fa-github"></i></a>
+                        <a href="#"><i class="fab fa-discord"></i></a>
+                    </div>
+                </div>
+                
+                <div class="footer-column">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#contest">Contest Details</a></li>
+                        <li><a href="#steps">Participation Steps</a></li>
+                        <li><a href="#rules">Rules & Guidelines</a></li>
+                        <li><a href="#download">APK Download</a></li>
+                        <li><a href="#">FAQ</a></li>
+                    </ul>
+                </div>
+                
+                <div class="football-teams" style="grid-column: span 2;">
+                    <h4>LiveScore Covers All Major Leagues</h4>
+                    <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; color: var(--text-secondary);">
+                        <span>⚽ Premier League</span>
+                        <span>⚽ La Liga</span>
+                        <span>⚽ Bundesliga</span>
+                        <span>⚽ Serie A</span>
+                        <span>⚽ Champions League</span>
+                        <span>⚽ World Cup</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="copyright">
+                <p>&copy; 2026 LiveScore Bug Bounty Contest. All rights reserved. | This is a security testing initiative for educational and improvement purposes.</p>
+                <p style="margin-top: 10px; font-size: 0.8rem;"><i class="fas fa-exclamation-triangle"></i> Always practice responsible disclosure and ethical hacking principles.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Smooth scrolling for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                
+                const targetId = this.getAttribute('href');
+                if(targetId === '#') return;
+                
+                const targetElement = document.querySelector(targetId);
+                if(targetElement) {
+                    window.scrollTo({
+                        top: targetElement.offsetTop - 80,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+        
+        // Add active class to nav links based on scroll position
+        window.addEventListener('scroll', function() {
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('nav a');
+            
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if(scrollY >= (sectionTop - 100)) {
+                    current = section.getAttribute('id');
+                }
+            });
+            
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if(link.getAttribute('href') === `#${current}`) {
+                    link.classList.add('active');
+                }
+            });
+        });
+        
+        // APK download button confirmation
+        document.querySelector('.download-btn').addEventListener('click', function(e) {
+            if(!confirm("You are about to download the LiveScore APK for security testing. Please ensure you have followed all preparation steps including disabling Play Protect. Continue?")) {
+                e.preventDefault();
+            }
+        });
+        
+        // CTA button click handler
+        document.querySelector('.cta-button').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('To register for the contest, please:\n1. Follow all 6 preparation steps\n2. Download and install the APK\n3. Email security@livescore.com with your findings\n\nHappy bug hunting!');
+        });
+    </script>
+</body>
+</html>
